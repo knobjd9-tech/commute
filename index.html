@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Commute</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Commute">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--tile:#E8EDEE;--face:#FBFCFC;--ink:#15242B;--soft:#50626B;--rule:#CBD5D8;--alert:#A3260F;--alert-bg:#FBE6E0;
+ --green:#00803A;--red:#D32A20;--yellow:#F6C40A;--gray:#6C7378;--orange:#E2570F;--blue:#1659B8;--inkline:#33454E;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--tile:#17242A;--face:#213138;--ink:#EDF3F4;--soft:#A9BAC1;--rule:#3A4D55;--alert:#FFB4A2;--alert-bg:#4A2219;--inkline:#51666F}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tile);color:var(--ink);font:400 16px/1.4 Overpass,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+.c-green{--c:var(--green);--on:#fff}.c-red{--c:var(--red);--on:#fff}.c-yellow{--c:var(--yellow);--on:#15242B}.c-gray{--c:var(--gray);--on:#fff}.c-orange{--c:#CF4D0A;--on:#fff}.c-blue{--c:var(--blue);--on:#fff}.c-ink{--c:#33454E;--on:#fff}
+
+/* The answer: the band takes the color of the line to take */
+#hero{background:var(--c,#33454E);color:var(--on,#fff);padding:calc(14px + env(safe-area-inset-top)) 0 22px}
+#hero .wrap{padding-bottom:0}
+.dirs{display:flex;gap:4px;margin:0 -8px 22px;align-items:center}
+.dirs button{min-height:44px;padding:0 10px;border:0;background:none;color:inherit;border-radius:6px;font-weight:600}
+.dirs button[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}
+.dirs button[aria-pressed=false]{font-weight:400}
+.dirs .set{margin-left:auto}
+#hero :focus-visible{outline-color:currentColor}
+h1{font-weight:800;font-size:clamp(30px,8.6vw,44px);line-height:1.06;letter-spacing:-.018em;margin:0 0 12px;text-wrap:balance;max-width:15em}
+.arr{font-size:19px;font-weight:600;margin:0}
+.whyline{margin:6px 0 0;max-width:34em}
+
+.when{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 0 4px}
+.when>span{margin-right:2px}
+.when button,.when label{min-height:44px;border:1px solid var(--rule);background:var(--face);border-radius:6px;padding:0 13px;display:inline-flex;align-items:center;gap:6px}
+.when [aria-pressed=true],.when label.on{background:var(--ink);color:var(--tile);border-color:var(--ink);font-weight:600}
+.when input{border:0;background:none;padding:0;min-height:42px;color:inherit;width:6.6em}
+.when label.on input{color-scheme:dark}
+@media (prefers-color-scheme:dark){.when label.on input{color-scheme:light}}
+.status{color:var(--soft);font-size:14px;margin:8px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.status button,.link{border:0;background:none;padding:8px 0;min-height:40px;text-decoration:underline;text-underline-offset:3px;color:inherit}
+.note{background:var(--alert-bg);color:var(--alert);padding:10px 12px;border-radius:6px;margin:10px 0 0;font-size:15px}
+
+.bar{display:flex;align-items:center;justify-content:space-between;margin:18px 0 6px;gap:12px}
+h2{font-size:20px;font-weight:800;margin:0}
+.bar select{min-height:44px;border:1px solid var(--rule);background:var(--face);border-radius:6px;padding:0 8px;max-width:62%}
+.axis{position:relative;height:22px;font-size:13px;color:var(--soft)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}
+
+/* Every route is drawn on the same clock, so longer really is longer */
+.routes{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.routes>li{border-bottom:1px solid var(--rule)}
+.row{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 0 13px}
+.row .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.row b{font-weight:800;font-size:18px}
+.row .t{font-weight:800;font-size:18px;white-space:nowrap}
+.row .t small{font-weight:400;font-size:15px;color:var(--soft)}
+.strip{position:relative;height:24px;margin:8px 0 7px;background-image:linear-gradient(to right,var(--rule) 1px,transparent 1px);background-size:var(--tick) 100%}
+.strip i{position:absolute;top:0;height:24px;font:800 13px/25px Overpass,Arial,sans-serif;text-align:center;overflow:hidden;white-space:nowrap}
+.strip .walk{top:10px;height:4px;background:radial-gradient(circle,var(--soft) 2px,transparent 2.3px) 0 0/8px 4px repeat-x}
+.strip .wait{top:11px;height:2px;background:var(--soft);opacity:.45}
+.strip .ride{background:var(--c);color:var(--on);border-radius:3px}
+.strip .est{background:repeating-linear-gradient(115deg,var(--c) 0 7px,color-mix(in srgb,var(--c) 80%,#fff) 7px 11px)}
+.sub{color:var(--soft);font-size:15px}
+.tags{font-weight:600;color:var(--ink)}
+.warn{color:var(--alert);font-weight:600}
+.more{padding:0 0 16px}
+.steps{list-style:none;margin:0 0 4px;padding:0}
+.steps li{display:grid;grid-template-columns:4.7em 1fr;gap:10px;padding:8px 0}
+.steps time{font-weight:600}
+.badge{display:inline-block;background:var(--c);color:var(--on);font-weight:800;border-radius:4px;padding:1px 7px 0;margin-right:4px}
+.steps p{margin:3px 0 0;color:var(--soft);font-size:15px}
+.steps p.warn{color:var(--alert)}
+.steps a{color:inherit}
+.off{color:var(--soft);font-size:15px;margin:14px 0 0}
+.key{color:var(--soft);font-size:14px;margin:18px 0 0;max-width:60ch}
+dialog{border:0;border-radius:10px;background:var(--face);color:var(--ink);width:min(440px,calc(100vw - 32px));padding:20px}
+dialog::backdrop{background:rgb(10 20 25 / .55)}
+dialog label{display:block;font-weight:600;margin:16px 0 4px}
+dialog p{margin:4px 0;color:var(--soft);font-size:15px}
+dialog input,dialog select{width:100%;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--tile);padding:0 10px;font-size:16px}
+dialog .go{display:flex;gap:10px;margin-top:20px}
+dialog .go button{min-height:44px;border-radius:6px;padding:0 18px;border:1px solid var(--rule);background:none}
+dialog .go .pri{background:var(--ink);color:var(--face);font-weight:600;border-color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){#hero{transition:background-color .3s}}
+</style>
+</head>
+<body>
+<header id="hero"><div class="wrap">
+  <div class="dirs">
+    <button data-dir="work">To work</button><button data-dir="home">To home</button><button class="set" id="open">Settings</button>
+  </div>
+  <div aria-live="polite"><h1 id="say">Checking trains</h1><p class="arr" id="arr">&nbsp;</p><p class="whyline" id="why"></p></div>
+</div></header>
+<main class="wrap">
+  <div class="when" role="group" aria-label="When you are leaving"><span>Leaving</span>
+    <button data-in="0">Now</button><button data-in="10">In 10</button><button data-in="20">In 20</button>
+    <label id="atl">At <input type="time" id="at" aria-label="Leave at a set time"></label></div>
+  <div class="status"><span id="status"></span><button id="refresh">Refresh</button></div>
+  <div id="notes"></div>
+  <div class="bar"><h2>All routes</h2><select id="sort" aria-label="Sort routes">
+    <option value="score">Best overall first</option><option value="total">Fastest first</option><option value="walking">Least walking first</option><option value="crowd">Least crowded first</option></select></div>
+  <div class="axis" id="axis" aria-hidden="true"></div>
+  <ol class="routes" id="routes"></ol>
+  <p class="off" id="off"></p>
+  <p class="key">Dots are walking, thin lines are waiting, color blocks are riding. Striped blocks use the timetable because no live time was available. The MTA doesn't publish how full subway trains are, so train crowding is an estimate from ridership at that hour, how often trains run, and the gap since the last train. Bus passenger counts are live.</p>
+</main>
+<dialog id="dlg"><form method="dialog">
+  <h2>Settings</h2>
+  <label for="key">MTA Bus Time key</label>
+  <input id="key" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p>Turns on live bus times. Request one free at <a href="https://register.developer.obanyc.com/" target="_blank" rel="noopener" style="color:inherit">register.developer.obanyc.com</a>. It stays on this device.</p>
+  <label for="pace">Walking pace</label>
+  <select id="pace"><option value="1.2">Relaxed (2.5 mph)</option><option value="1">Average (3 mph)</option><option value="0.85">Quick (3.5 mph)</option></select>
+  <div class="go"><button class="pri" value="save">Save</button><button value="cancel">Cancel</button></div>
+</form></dialog>
+<script>
+/* Commute engine: no page code in here, so it can be tested on its own. */
+const Engine = (() => {
+  const MIN = 60000;
+  const API = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/';
+  const FEEDS = { irt: 'nyct%2Fgtfs', nqrw: 'nyct%2Fgtfs-nqrw', bdfm: 'nyct%2Fgtfs-bdfm', l: 'nyct%2Fgtfs-l' };
+  const BUS_API = 'https://bustime.mta.info/api/siri/stop-monitoring.json';
+
+  /* Trains or buses per hour, midnight to 11pm: [weekday, Saturday, Sunday].
+     Subway: MTA 2026 schedules, checked against mid-September service. */
+  const S = s => s.split(' ').map(Number);
+  const FREQ = {
+    '6':  [S('6 6 6 6 7 6 9 15 18 18 16 15 15 15 15 15 18 18 16 15 13 11 8 6'), S('6 6 6 6 6 6 6 8 8 7 8 7 8 7 8 7 8 7 8 8 7 7 7 6'), S('5 6 6 6 6 6 5 4 5 6 8 7 8 7 8 7 8 7 8 7 8 7 5 4')],
+    RW:   [S('7 6 6 6 6 6 7 12 16 15 13 14 13 13 13 14 15 15 13 14 12 12 7 8'), S('7 6 6 6 6 7 8 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10'), S('7 6 6 6 6 6 9 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 9')],
+    '1':  [S('4 3 3 3 3 6 7 10 16 15 12 11 10 10 10 11 13 15 15 15 14 12 9 7'), S('8 6 6 6 6 5 7 7 8 8 9 10 10 10 10 10 10 10 10 10 10 10 9 7'), S('6 6 6 6 6 6 6 5 6 6 7 10 10 10 10 10 10 10 8 8 7 7 6 4')],
+    L:    [S('6 3 3 3 3 5 10 13 20 18 16 15 12 12 12 12 14 17 17 15 15 15 11 6'), S('6 3 3 3 3 4 6 7 10 12 12 13 14 15 15 15 15 15 15 15 15 12 11 8'), S('6 3 3 3 3 3 3 4 7 10 10 13 15 15 15 15 15 15 14 12 12 10 9 5')],
+    FM:   [S('4 3 3 3 3 6 12 18 22 18 17 16 16 15 16 17 19 21 20 18 17 10 7 5'), S('4 3 3 3 3 3 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5'), S('3 3 3 3 3 3 3 3 4 4 5 5 5 5 5 5 5 5 5 5 5 5 4 4')],
+    M21:  [S('0 0 0 0 0 0 2 4 4 3 2 2 2 2 3 4 3 3 2 2 2 2 2 0'), S('0 0 0 0 0 0 0 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 0'), S('0 0 0 0 0 0 0 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 0')],
+    M103: [S('2 0 0 0 0 2 5 4 5 4 4 4 4 4 5 5 5 5 5 4 3 3 3 2'), S('2 0 0 0 0 2 3 3 3 3 3 4 4 4 4 4 4 4 4 3 3 3 2 2'), S('2 0 0 0 0 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 2 2')],
+    BWY:  [S('0 0 0 0 0 1 6 6 9 7 6 5 5 5 7 11 9 10 7 6 5 3 2 0'), S('0 0 0 0 0 0 4 6 7 7 7 9 10 10 10 10 10 10 9 8 7 6 3 0'), S('0 0 0 0 0 0 3 5 6 6 7 8 9 9 9 9 9 9 8 7 6 5 3 0')],
+    M1N:  [S('0 0 0 0 0 1 3 4 6 7 6 6 5 5 6 8 10 12 8 5 5 4 3 1'), S('0 0 0 0 0 0 2 3 3 3 4 4 4 5 6 6 6 6 6 6 5 4 3 1'), S('0 0 0 0 0 0 2 3 3 3 4 4 4 5 5 5 5 5 5 5 4 4 3 1')],
+    M55N: [S('0 0 0 0 0 0 2 2 2 3 3 3 3 3 3 4 4 4 4 3 3 3 2 0'), S('0 0 0 0 0 0 2 2 3 3 3 4 4 4 4 4 4 4 4 4 3 3 2 0'), S('0 0 0 0 0 0 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3 2 0')],
+  };
+
+  /* Subway entries across the system by hour, in thousands (MTA ridership data, Oct 2026). */
+  const RIDERS = [
+    S('25 9 6 7 20 72 165 358 459 289 186 164 174 197 247 318 374 475 358 228 164 131 100 63'),
+    S('54 26 15 10 13 26 51 83 109 132 150 171 193 208 222 237 239 237 218 188 142 125 125 88'),
+    S('51 26 15 10 11 18 33 54 74 99 121 141 154 172 171 173 179 169 147 115 92 76 62 42')];
+
+  const LINES = {
+    '6':  { feed: 'irt', routes: ['6', '6X'], name: '6', color: 'green', kind: 'train' },
+    RW:   { feed: 'nqrw', routes: ['R', 'W', 'N', 'Q'], name: 'R/W', color: 'yellow', kind: 'train', alerts: ['R', 'W'] },
+    '1':  { feed: 'irt', routes: ['1', '2', '3'], name: '1', color: 'red', kind: 'train', alerts: ['1'] },
+    L:    { feed: 'l', routes: ['L'], name: 'L', color: 'gray', kind: 'train' },
+    FM:   { feed: 'bdfm', routes: ['F', 'FX', 'M', 'B', 'D'], name: 'F/M', color: 'orange', kind: 'train', alerts: ['F', 'M'] },
+    M21:  { routes: ['M21'], name: 'M21', color: 'blue', kind: 'bus' },
+    M103: { routes: ['M103'], name: 'M103', color: 'blue', kind: 'bus' },
+    BWY:  { routes: ['M1', 'M55'], name: 'M1/M55', color: 'blue', kind: 'bus' },
+    M1N:  { routes: ['M1'], name: 'M1', color: 'blue', kind: 'bus' },
+    M55N: { routes: ['M55'], name: 'M55', color: 'blue', kind: 'bus' },
+  };
+
+  const walk = (m, to) => ({ t: 'walk', m, to });
+  const ride = (line, from, to, m, on, off) => ({ t: 'ride', line, from, to, m, on, off });
+  /* Walk minutes assume 3 mph. Ride minutes are the scheduled fallback when there is no live prediction. */
+  const ROUTES = {
+    work: [
+      { id: '6w', name: '6, then walk', say: 'Take the 6 to Bleecker St, then walk', legs: [walk(3.5, '28 St station at Park Ave South'), ride('6', '633S', '637S', 6.5, '28 St', 'Bleecker St'), walk(15, 'work, west along Houston')] },
+      { id: '6m21', name: '6, then M21', say: 'Take the 6 to Bleecker St, then the M21', legs: [walk(3.5, '28 St station at Park Ave South'), ride('6', '633S', '637S', 6.5, '28 St', 'Bleecker St'), walk(2, 'the M21 stop at Houston & Crosby'), ride('M21', '405361', '403853', 7, 'E Houston & Crosby', 'W Houston & Hudson'), walk(1, 'work')] },
+      { id: 'rw', name: 'R/W, then walk', say: 'Take the R or W to Prince St, then walk', legs: [walk(8.5, '28 St station at Broadway'), ride('RW', 'R18S', 'R22S', 7.5, '28 St', 'Prince St'), walk(11.5, 'work')] },
+      { id: '1', name: '1 train', say: 'Walk to the 1, ride to Houston St', legs: [walk(14, '28 St station at 7th Ave'), ride('1', '129S', '134S', 6.5, '28 St', 'Houston St'), walk(2.5, 'work')] },
+      { id: '6l1', name: '6, L, then 1', say: 'Take the 6, L and 1 to Houston St', legs: [walk(3.5, '28 St station at Park Ave South'), ride('6', '633S', '635S', 3, '28 St', '14 St-Union Sq'), walk(3, 'the L platform'), ride('L', 'L03N', 'L02N', 1.5, 'Union Sq', '6 Av'), walk(4, 'the 1 through the 14 St passage'), ride('1', '132S', '134S', 3, '14 St', 'Houston St'), walk(2.5, 'work')] },
+      { id: 'fm', name: 'F/M, then walk', say: 'Walk to the F or M, ride to W 4 St', legs: [walk(14, '23 St station at 6th Ave'), ride('FM', 'D18S', 'D20S', 3.5, '23 St', 'W 4 St'), walk(8.5, 'work')] },
+      { id: 'bwy', name: 'M1/M55, then walk', say: 'Take the M1 or M55 down to Houston, then walk', legs: [walk(6.5, 'the bus stop at 5th Ave & 31 St'), ride('BWY', '400325', '403311', 17, '5 Av & 31 St', 'Broadway & W Houston'), walk(12, 'work')] },
+      { id: 'm103', name: 'M103, then M21', say: 'Take the M103 to Houston, then the M21', legs: [walk(1, 'the bus stop at Lexington & 31 St'), ride('M103', '403822', '402863', 18, 'Lexington & 31 St', 'Bowery & E Houston'), walk(1, 'the M21 stop across Houston'), ride('M21', '402071', '403853', 10, 'E Houston & Bowery', 'W Houston & Hudson'), walk(1, 'work')] },
+      { id: 'walk', name: 'Walk the whole way', say: 'Walk the whole way', legs: [walk(40, 'work')] },
+    ],
+    home: [
+      { id: '6w', name: 'Walk, then 6', say: 'Walk to Bleecker St, take the 6', legs: [walk(15, 'Bleecker St station, east along Houston'), ride('6', '637N', '633N', 6, 'Bleecker St', '28 St'), walk(3.5, 'home')] },
+      { id: '6m21', name: 'M21, then 6', say: 'Take the M21 to Lafayette, then the 6', legs: [walk(5.5, 'the M21 stop at W Houston & 6th Ave'), ride('M21', '402022', '402027', 5, 'W Houston & 6 Av', 'E Houston & Lafayette'), walk(1.5, 'Bleecker St station'), ride('6', '637N', '633N', 6, 'Bleecker St', '28 St'), walk(3.5, 'home')] },
+      { id: 'rw', name: 'Walk, then R/W', say: 'Walk to Prince St, take the R or W', legs: [walk(11.5, 'Prince St station'), ride('RW', 'R22N', 'R18N', 7.5, 'Prince St', '28 St'), walk(8.5, 'home')] },
+      { id: '1', name: '1 train', say: 'Take the 1 to 28 St, then walk', legs: [walk(2.5, 'Houston St station'), ride('1', '134N', '129N', 6.5, 'Houston St', '28 St'), walk(14, 'home')] },
+      { id: '6l1', name: '1, L, then 6', say: 'Take the 1, L and 6 to 28 St', legs: [walk(2.5, 'Houston St station'), ride('1', '134N', '132N', 3, 'Houston St', '14 St'), walk(4, 'the L through the 14 St passage'), ride('L', 'L02S', 'L03S', 1.5, '6 Av', 'Union Sq'), walk(3, 'the uptown 6 platform'), ride('6', '635N', '633N', 3, '14 St-Union Sq', '28 St'), walk(3.5, 'home')] },
+      { id: 'fm', name: 'Walk, then F/M', say: 'Walk to W 4 St, take the F or M', legs: [walk(8.5, 'W 4 St station'), ride('FM', 'D20N', 'D18N', 3.5, 'W 4 St', '23 St'), walk(14, 'home')] },
+      { id: 'm55', name: 'M55, then walk', say: 'Take the M55 up 6th Ave, then walk', legs: [walk(6, 'the M55 stop at 6th Ave & W Houston'), ride('M55N', '400919', '400732', 20, '6 Av & W Houston', '6 Av & W 29 St'), walk(10, 'home')] },
+      { id: 'm1', name: 'Walk, then M1', say: 'Walk to Lafayette, take the M1', legs: [walk(14, 'the M1 stop at Lafayette & Houston'), ride('M1N', '405523', '400352', 18, 'Lafayette & E Houston', 'Madison & 30 St'), walk(4.5, 'home')] },
+      { id: 'm103', name: 'M21, then M103', say: 'Take the M21 to Bowery, then the M103', legs: [walk(5.5, 'the M21 stop at W Houston & 6th Ave'), ride('M21', '402022', '402029', 7, 'W Houston & 6 Av', 'E Houston & Bowery'), walk(1, 'the M103 stop on Bowery'), ride('M103', '405561', '402674', 14, 'Bowery & E Houston', '3 Av & 29 St'), walk(2.5, 'home')] },
+      { id: 'walk', name: 'Walk the whole way', say: 'Walk the whole way', legs: [walk(40, 'home')] },
+    ],
+  };
+
+  /* ---------- live subway feed (protobuf) ---------- */
+  function decodeFeed(buf) {
+    const b = new Uint8Array(buf), td = new TextDecoder();
+    function msg(p, end, on) {
+      while (p < end) {
+        let key = 0, mul = 1, x;
+        do { x = b[p++]; key += (x & 127) * mul; mul *= 128; } while (x & 128);
+        const f = Math.floor(key / 8), w = key % 8;
+        if (w === 0) { let v = 0; mul = 1; do { x = b[p++]; v += (x & 127) * mul; mul *= 128; } while (x & 128); on(f, v); }
+        else if (w === 2) { let n = 0; mul = 1; do { x = b[p++]; n += (x & 127) * mul; mul *= 128; } while (x & 128); on(f, p, p + n); p += n; }
+        else if (w === 1) p += 8;
+        else if (w === 5) p += 4;
+        else throw new Error('Unreadable train feed');
+      }
+    }
+    const out = { time: 0, trips: [] };
+    msg(0, b.length, (f, a, e) => {
+      if (f === 1) msg(a, e, (g, v) => { if (g === 3) out.time = v * 1000; });
+      if (f === 2) msg(a, e, (g, a2, e2) => {
+        if (g !== 3) return;
+        const trip = { id: '', route: '', stops: {} };
+        msg(a2, e2, (h, a3, e3) => {
+          if (h === 1) msg(a3, e3, (i, a4, e4) => {
+            if (i === 1) trip.id = td.decode(b.subarray(a4, e4));
+            if (i === 5) trip.route = td.decode(b.subarray(a4, e4));
+          });
+          if (h === 2) {
+            let sid = '', arr = 0, dep = 0;
+            msg(a3, e3, (i, a4, e4) => {
+              if (i === 4) sid = td.decode(b.subarray(a4, e4));
+              if (i === 2) msg(a4, e4, (j, v) => { if (j === 2) arr = v * 1000; });
+              if (i === 3) msg(a4, e4, (j, v) => { if (j === 2) dep = v * 1000; });
+            });
+            if (sid) trip.stops[sid] = [arr || dep, dep || arr];
+          }
+        });
+        out.trips.push(trip);
+      });
+    });
+    return out;
+  }
+
+  /* ---------- live buses (Bus Time) ---------- */
+  function parseBus(json) {
+    const del = json?.Siri?.ServiceDelivery?.StopMonitoringDelivery?.[0] || {};
+    if (del.ErrorCondition) throw new Error(del.ErrorCondition.Description || 'Bus Time refused the request');
+    const first = v => Array.isArray(v) ? v[0] : v;
+    return (del.MonitoredStopVisit || []).map(v => {
+      const j = v.MonitoredVehicleJourney || {}, c = j.MonitoredCall || {};
+      const at = Date.parse(c.ExpectedDepartureTime || c.ExpectedArrivalTime || '');
+      const cap = c.Extensions?.Capacities || {};
+      return { route: String(first(j.PublishedLineName) || j.LineRef || '').replace(/^.*_/, ''), bus: j.VehicleRef, at,
+        riders: cap.EstimatedPassengerCount ?? null, capacity: cap.EstimatedPassengerCapacity ?? null, occ: j.Occupancy || null };
+    }).filter(x => x.at);
+  }
+
+  /* ---------- service alerts ---------- */
+  const NORTH = /\b(uptown|northbound|bronx-bound|queens-bound|pelham|parkchester|van cortlandt|astoria|forest hills|jamaica)/i;
+  const SOUTH = /\b(downtown|southbound|brooklyn-bound|city hall-bound|south ferry-bound|bay ridge|coney island)/i;
+  const MINOR = /station notice|information|elevator|boarding change|special schedule/i;
+  function parseAlerts(json) {
+    return (json.entity || []).map(e => {
+      const a = e.alert || {}, pick = t => (t?.translation || []).find(x => x.language === 'en')?.text || '';
+      return { id: e.id, type: a['transit_realtime.mercury_alert']?.alert_type || '', text: pick(a.header_text).trim(),
+        periods: (a.active_period || []).map(p => [(+p.start || 0) * 1000, p.end ? p.end * 1000 : Infinity]),
+        routes: (a.informed_entity || []).map(i => i.route_id).filter(Boolean), stops: (a.informed_entity || []).map(i => i.stop_id).filter(Boolean) };
+    });
+  }
+  function alertsFor(leg, at, alerts) {
+    const L = LINES[leg.line], names = L.alerts || L.routes;
+    return alerts.filter(a => {
+      if (!a.text || !a.routes.some(r => names.includes(r))) return false;
+      if (a.periods.length && !a.periods.some(([s, e]) => s <= at && at < e)) return false;
+      const here = a.stops.some(s => s.slice(0, 3) === leg.from.slice(0, 3) || s.slice(0, 3) === leg.to.slice(0, 3));
+      if (L.kind === 'bus') return /delay|suspend/i.test(a.type) || a.stops.some(s => s === leg.from || s === leg.to);
+      if (MINOR.test(a.type) && !here) return false;
+      if (/skipped|stops/i.test(a.type) && a.stops.length && !here) return false;
+      const n = NORTH.test(a.text), s = SOUTH.test(a.text), up = leg.from.endsWith('N');
+      if (leg.line !== 'L' && n !== s && (up ? s : n)) return false;
+      return true;
+    });
+  }
+  const severity = a => /suspend/i.test(a.type) || /no .*service/i.test(a.type) ? 3 : /delay|slow|skipped|express to local|local to express|reroute|detour/i.test(a.type) ? 2 : 1;
+
+  /* ---------- clock and crowding ---------- */
+  const dtf = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  function nyc(ms) {
+    const p = Object.fromEntries(dtf.formatToParts(ms).map(x => [x.type, x.value]));
+    return { h: +p.hour % 24, m: +p.minute, day: p.weekday === 'Sat' ? 1 : p.weekday === 'Sun' ? 2 : 0 };
+  }
+  const perHour = (line, ms) => { const c = nyc(ms); return FREQ[line][c.day][c.h]; };
+  const CROWD = ['Likely seats', 'Some standing', 'Busy', 'Packed'];
+  function trainCrowd(line, dep, gapMin) {
+    const c = nyc(dep), f = Math.max(1, FREQ[line][c.day][c.h]), base = FREQ[line][0][8];
+    const r = RIDERS[c.day], riders = r[c.h] + (r[(c.h + 1) % 24] - r[c.h]) * (c.m / 60) * 0.5;
+    const typical = 60 / f, gap = gapMin ? Math.min(2, Math.max(0.6, gapMin / typical)) : 1;
+    const load = (riders / 459) / (f / base) * gap;
+    const level = load < 0.45 ? 0 : load < 0.8 ? 1 : load < 1.2 ? 2 : 3;
+    return { level, label: CROWD[level], live: false, gap: gapMin && gapMin > typical * 1.5 && gapMin >= 6 ? Math.round(gapMin) : 0 };
+  }
+  function busCrowd(v) {
+    if (v?.riders != null) {
+      const seats = 38, n = +v.riders, level = n < 25 ? 0 : n < seats ? 1 : n < 55 ? 2 : 3;
+      return { level, label: CROWD[level], live: true, riders: n };
+    }
+    const o = { seatsAvailable: 0, standingAvailable: 2, full: 3 }[v?.occ];
+    return o == null ? null : { level: o, label: CROWD[o], live: true };
+  }
+
+  /* ---------- picking a train or bus ---------- */
+  function departures(leg, data) {
+    const L = LINES[leg.line], list = [];
+    if (L.kind === 'train') {
+      const feed = data.trains?.[L.feed];
+      if (!feed) return null;
+      for (const t of feed.trips) {
+        if (!L.routes.includes(t.route)) continue;
+        const a = t.stops[leg.from], z = t.stops[leg.to];
+        if (a && z && z[0] > a[1]) list.push({ dep: a[1], arr: z[0], route: t.route.replace('X', '') });
+      }
+    } else {
+      const here = data.buses?.[leg.from];
+      if (!here) return null;
+      const there = data.buses[leg.to] || [];
+      for (const v of here) {
+        if (!L.routes.includes(v.route)) continue;
+        const z = there.find(x => x.bus === v.bus && x.at > v.at);
+        /* Some M1s turn back before Houston, so an M1 only counts once it is predicted there. */
+        if (!z && leg.line === 'BWY' && v.route === 'M1') continue;
+        list.push({ dep: v.at, arr: z ? z.at : v.at + leg.m * MIN, route: v.route, bus: v });
+      }
+    }
+    return list.sort((x, y) => x.dep - y.dep);
+  }
+
+  function takeRide(leg, at, data, now) {
+    const L = LINES[leg.line], f = perHour(leg.line, at), all = departures(leg, data);
+    const next = (all || []).filter(d => d.dep >= at), head = f ? 60 / f : 0;
+    let best = next.length ? next.reduce((a, b) => (b.arr < a.arr ? b : a)) : null;
+    /* Far ahead the feed thins out, so a long gap there means missing data rather than a long wait. */
+    const far = at - now > (L.kind === 'bus' ? 15 : 35) * MIN;
+    if (best && far && f && best.dep - at > head * 1.4 * MIN) best = null;
+    if (best) {
+      const prev = all.filter(d => d.dep < best.dep).pop();
+      const gap = prev ? (best.dep - prev.dep) / MIN : null;
+      return { live: true, dep: best.dep, arr: best.arr, route: best.route,
+        next: next.slice(0, 4).map(d => ({ dep: d.dep, route: d.route })),
+        crowd: L.kind === 'train' ? trainCrowd(leg.line, best.dep, gap) : busCrowd(best.bus) };
+    }
+    if (!f) return null;
+    const dep = at + (head / 2) * MIN;
+    return { live: false, missing: all !== null && !far, dep, arr: dep + leg.m * MIN, route: L.name, every: Math.round(head), next: [],
+      crowd: L.kind === 'train' ? trainCrowd(leg.line, dep, null) : null };
+  }
+
+  function evaluate(route, leaveAt, data, opts = {}) {
+    const pace = opts.pace || 1, now = opts.now || Date.now(), steps = [];
+    let t = leaveAt, walking = 0, rides = 0, wait = 0, live = true, ok = true, slack = null, alerts = [], crowd = null;
+    for (const leg of route.legs) {
+      if (leg.t === 'walk') {
+        const m = leg.m * pace;
+        steps.push({ t: 'walk', start: t, end: t + m * MIN, m, to: leg.to }); t += m * MIN; walking += m; continue;
+      }
+      const L = LINES[leg.line], stairs = L.kind === 'train' ? MIN : 0;
+      const r = takeRide(leg, t + stairs, data, now);
+      if (!r) { ok = false; break; }
+      if (slack === null) slack = r.live ? (r.dep - t - stairs) / MIN : 0;
+      const al = alertsFor(leg, r.dep, data.alerts || []);
+      steps.push({ t: 'ride', line: leg.line, kind: L.kind, color: L.color, on: leg.on, off: leg.off, stop: leg.from, start: t, ...r, alerts: al });
+      wait += (r.dep - t) / MIN; rides++; if (!r.live) live = false;
+      alerts.push(...al);
+      if (r.crowd && (!crowd || r.crowd.level > crowd.level)) crowd = r.crowd;
+      t = r.arr + stairs;
+    }
+    alerts = [...new Map(alerts.map(a => [a.id, a])).values()].sort((a, b) => severity(b) - severity(a));
+    const total = (t - leaveAt) / MIN, worst = alerts.length ? severity(alerts[0]) : 0;
+    const score = total + walking * 0.3 + Math.max(0, rides - 1) * 2 + (crowd ? [0, 0, 1, 3][crowd.level] : 0) + [0, 0, 2, 20][worst] + (rides && live && slack < 1 ? 1 : 0) + (live || !rides ? 0 : 1.5);
+    return { id: route.id, name: route.name, say: route.say, ok, steps, leaveAt, arriveAt: t, total, walking, rides, wait, live, slack: slack || 0, tight: !!rides && steps.find(s => s.t === 'ride').live && slack < 1, alerts, worst, crowd, score,
+      color: steps.find(s => s.t === 'ride')?.color || 'ink' };
+  }
+
+  const n = x => Math.round(x);
+  const mins = x => `${x} min`;
+  function compare(r, p) {
+    const bits = [], dt = n(r.total) - n(p.total), dw = n(r.walking) - n(p.walking), dx = r.rides - p.rides;
+    bits.push(dt === 0 ? 'Same time' : dt > 0 ? `${mins(dt)} slower` : `${mins(-dt)} faster`);
+    if (Math.abs(dw) >= 2) bits.push(dw > 0 ? `${mins(dw)} more walking` : `${mins(-dw)} less walking`);
+    if (dx > 0 && p.rides > 0) bits.push(dx === 1 ? 'one more transfer' : `${dx} more transfers`);
+    if (dx < 0 && r.rides > 0) bits.push(dx === -1 ? 'one less transfer' : `${-dx} fewer transfers`);
+    if (r.crowd && p.crowd && r.crowd.level !== p.crowd.level) bits.push(r.crowd.level > p.crowd.level ? 'more crowded' : 'less crowded');
+    return bits.join(', ');
+  }
+  function why(p, all) {
+    const rest = all.filter(r => r !== p);
+    if (!rest.length) return '';
+    const fast = rest.reduce((a, b) => (b.total < a.total ? b : a)), d = n(fast.total) - n(p.total);
+    if (d > 0) return `Fastest by ${mins(d)}. Next quickest: ${fast.name}.`;
+    const dw = n(fast.walking) - n(p.walking), lead = d === 0 ? `${fast.name} takes the same time` : `${fast.name} is ${mins(-d)} faster`;
+    if (dw >= 2 && d === 0) return `${lead} with ${mins(dw)} more walking.`;
+    if (dw >= 2) return `${lead}, but has ${mins(dw)} more walking.`;
+    if (fast.worst > p.worst) return `${lead}, but has a service alert.`;
+    if (fast.rides > p.rides) return `${lead}, but needs ${fast.rides - p.rides === 1 ? 'another transfer' : 'more transfers'}.`;
+    if (fast.crowd && p.crowd && fast.crowd.level > p.crowd.level) return `${lead}, but is likely more crowded.`;
+    if (!fast.live && p.live) return `${lead} on paper, but there is no live data for it.`;
+    return `${lead}. It's close, so take whichever you prefer.`;
+  }
+
+  function plan(dir, leaveAt, data, opts) {
+    const all = ROUTES[dir].map(r => evaluate(r, leaveAt, data, opts));
+    const ok = all.filter(r => r.ok).sort((a, b) => a.score - b.score);
+    const least = (f, list = ok) => list.length ? list.reduce((a, b) => (f(b) < f(a) ? b : a)).id : null;
+    return { best: ok[0], routes: ok, off: all.filter(r => !r.ok), fastest: least(r => n(r.total)), leastWalk: least(r => n(r.walking)) };
+  }
+
+  /* ---------- loading ---------- */
+  const get = async (url, as) => {
+    const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r[as]();
+  };
+  const busStops = dir => [...new Set(ROUTES[dir].flatMap(r => r.legs).filter(l => l.t === 'ride' && LINES[l.line].kind === 'bus').flatMap(l => [l.from, l.to]))];
+  async function load(dir, key) {
+    const data = { trains: {}, buses: {}, alerts: [], errors: [], busError: '', at: Date.now() }, jobs = [];
+    for (const [k, p] of Object.entries(FEEDS)) jobs.push(get(API + p, 'arrayBuffer').then(b => { data.trains[k] = decodeFeed(b); }).catch(() => data.errors.push(k)));
+    for (const a of ['subway', 'bus']) jobs.push(get(`${API}camsys%2F${a}-alerts.json`, 'json').then(j => { data.alerts.push(...parseAlerts(j)); }).catch(() => data.errors.push('alerts')));
+    if (key) for (const s of busStops(dir)) jobs.push(get(`${BUS_API}?${new URLSearchParams({ key, version: 2, OperatorRef: 'MTA', MonitoringRef: s, MinimumStopVisitsPerLine: 3 })}`, 'json')
+      .then(j => { data.buses[s] = parseBus(j); }).catch(e => { data.busError = e.message; }));
+    await Promise.all(jobs);
+    return data;
+  }
+  return { load, plan, compare, evaluate, decodeFeed, parseBus, parseAlerts, alertsFor, severity, why, nyc, busStops, ROUTES, LINES, FREQ, trainCrowd };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+
+</script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), MIN = 60000;
+  const store = { get: (k, d) => { try { return localStorage.getItem('commute.' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('commute.' + k, v); } catch {} } };
+  const st = { dir: Engine.nyc(Date.now()).h < 13 ? 'work' : 'home', inMin: 0, at: '', sort: store.get('sort', 'score'), open: null, data: null, loading: false, seq: 0 };
+  const clockF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  const clock = ms => clockF.format(ms), n = Math.round;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function leaveAt() {
+    const now = Date.now();
+    if (!st.at) return now + st.inMin * MIN;
+    const [h, m] = st.at.split(':').map(Number), c = Engine.nyc(now);
+    let diff = h * 60 + m - (c.h * 60 + c.m);
+    if (diff < -5) diff += 1440;
+    return Math.max(now, Math.floor(now / MIN) * MIN + diff * MIN);
+  }
+
+  function strip(r, span) {
+    const s = el('div', 'strip'); s.setAttribute('aria-hidden', 'true'); s.style.setProperty('--tick', 1000 / span + '%');
+    const put = (a, b, cls, text) => { if (b - a < 1000) return; const i = el('i', cls, text), w = (b - a) / MIN / span * 100; i.style.left = (a - r.leaveAt) / MIN / span * 100 + '%'; i.style.width = w + '%'; s.append(i); return w; };
+    for (const x of r.steps) {
+      if (x.t === 'walk') put(x.start, x.end, 'walk');
+      else { put(x.start, x.dep, 'wait'); put(x.dep, x.arr, `ride c-${x.color}${x.live ? '' : ' est'}`, (x.arr - x.dep) / MIN / span > (x.route.length > 3 ? .13 : x.route.length > 1 ? .07 : .02) ? x.route : ''); }
+    }
+    return s;
+  }
+
+  function details(r) {
+    const box = el('div', 'more'), ol = el('ol', 'steps');
+    const add = (ms, fill) => { const li = el('li'), d = el('div'); li.append(el('time', '', clock(ms)), d); fill(d); ol.append(li); };
+    for (const x of r.steps) {
+      if (x.t === 'walk') { add(x.start, d => d.append(`Walk ${Math.max(1, n(x.m))} min to ${x.to}`)); continue; }
+      add(x.dep, d => {
+        d.append(el('span', `badge c-${x.color}`, x.route), ` ${x.on} to ${x.off}, ${n((x.arr - x.dep) / MIN)} min`);
+        if (x.live) { if (x.next.length > 1) d.append(el('p', '', 'After that: ' + x.next.slice(1).map(q => (q.route !== x.route ? q.route + ' at ' : '') + clock(q.dep)).join(', '))); }
+        else d.append(el('p', '', x.missing ? `No live ${x.kind === 'bus' ? 'buses' : 'trains'} showing. The timetable says about every ${x.every} min.` : `From the timetable, about every ${x.every} min. Allow up to ${x.every} min of waiting.`));
+        if (x.crowd) {
+          let c = x.crowd.riders != null ? `${x.crowd.label}: about ${x.crowd.riders} riders on this bus now` : x.crowd.label + (x.crowd.live ? ' on this bus now' : ' (estimate)');
+          if (x.crowd.gap) c += `. ${x.crowd.gap} min since the last train, so expect it fuller than usual`;
+          d.append(el('p', '', c));
+        }
+        if (x.kind === 'bus' && !x.live) { const p = el('p'), a = el('a', '', 'See this stop on MTA Bus Time'); a.href = 'https://bustime.mta.info/m/?q=' + x.stop; a.target = '_blank'; a.rel = 'noopener'; p.append(a); d.append(p); }
+        for (const a of x.alerts) d.append(el('p', Engine.severity(a) > 1 ? 'warn' : '', a.text.replace(/\[(\w+)\]/g, '$1').replace(/\s+/g, ' ')));
+      });
+    }
+    add(r.arriveAt, d => d.append(st.dir === 'work' ? 'Arrive at work' : 'Arrive at home'));
+    box.append(ol); return box;
+  }
+
+  function render() {
+    document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dir === st.dir));
+    document.querySelectorAll('[data-in]').forEach(b => b.setAttribute('aria-pressed', !st.at && +b.dataset.in === st.inMin));
+    $('#atl').classList.toggle('on', !!st.at); $('#sort').value = st.sort;
+    if (!st.data) return;
+    const go = leaveAt(), p = Engine.plan(st.dir, go, st.data, { pace: +store.get('pace', 1) }), b = p.best;
+    const noTrains = !Object.keys(st.data.trains).length;
+
+    $('#hero').className = 'c-' + b.color; $('#say').textContent = b.say;
+    $('#arr').textContent = `Arrive ${clock(b.arriveAt)}. ${n(b.total)} min, ${n(b.walking)} of them walking.`;
+    const slack = Math.floor(b.slack);
+    $('#why').textContent = Engine.why(b, p.routes) + (b.worst > 1 ? (/delay/i.test(b.alerts[0].type) ? ' Delays are reported on this route.' : ' There is a service change on this route.') : '') + (slack >= 2 ? ` Leave by ${clock(go + slack * MIN)} and you'll still make the same ${b.steps.find(s => s.t === 'ride').kind}.` : '');
+
+    $('#status').textContent = st.loading ? 'Updating' : noTrains ? 'Using timetables' : `Live as of ${clock(st.data.at)}`;
+    const notes = $('#notes'); notes.textContent = '';
+    if (noTrains) notes.append(el('p', 'note', 'Couldn\'t reach the MTA, so these are timetable averages. Check your connection, then refresh.'));
+    else if (st.data.errors.length) notes.append(el('p', 'note', st.data.errors.every(e => e === 'alerts') ? 'Service alerts didn\'t load, so delays may be missing. Refresh to try again.' : 'Some train times or alerts didn\'t load. Striped routes are timetable averages. Refresh to try again.'));
+    if (st.data.busError) notes.append(el('p', 'note', 'Live bus times didn\'t load. Check your Bus Time key in Settings.'));
+    if (!store.get('key', '')) { const q = el('button', 'link', 'Add a free MTA key to see live bus times'); q.onclick = openSettings; notes.append(q); }
+
+    const list = [...p.routes], by = { score: r => r.score, total: r => r.total, walking: r => r.walking, crowd: r => (r.rides ? r.crowd ? r.crowd.level : 1.5 : -1) }[st.sort];
+    list.sort((x, y) => by(x) - by(y) || x.score - y.score);
+    const span = Math.max(30, Math.ceil(Math.max(...list.map(r => r.total)) + 1));
+    const ax = $('#axis'); ax.textContent = '';
+    for (let m = 0; m <= span - 4; m += span > 70 ? 20 : 10) { const s = el('span', '', m ? `${m} min` : 'Leave'); s.style.left = m / span * 100 + '%'; ax.append(s); }
+    const ul = $('#routes'), focus = document.activeElement?.dataset?.id; ul.textContent = '';
+    for (const r of list) {
+      const li = el('li'), btn = el('button', 'row'), top = el('span', 'top'), t = el('span', 't', `${n(r.total)} min `), open = st.open === r.id;
+      btn.dataset.id = r.id; btn.setAttribute('aria-expanded', open);
+      t.append(el('small', '', clock(r.arriveAt))); top.append(el('b', '', r.name), t);
+      const tags = [r === b && 'Best overall', r.id === p.fastest && (r === b ? 'fastest' : 'Fastest'), r.id === p.leastWalk && (r === b || r.id === p.fastest ? 'least walking' : 'Least walking')].filter(Boolean);
+      const sub = el('span', 'sub'); if (tags.length) sub.append(el('span', 'tags', tags.join(', ') + '. '));
+      sub.append(`${n(r.walking)} min walking` + (r.rides ? `, ${n(r.wait)} min waiting. ` : '. ') + (r.crowd ? r.crowd.label + '. ' : ''));
+      if (r !== b) sub.append(`Versus the best: ${Engine.compare(r, b).replace(/^./, c => c.toLowerCase())}. `);
+      if (r.tight) sub.append('Tight to catch. ');
+      if (r.worst > 1) sub.append(el('span', 'warn', r.worst === 3 ? 'Service suspended or cut.' : /delay/i.test(r.alerts[0].type) ? 'Delays reported.' : 'Service change.'));
+      btn.append(top, strip(r, span), sub);
+      btn.onclick = () => { st.open = open ? null : r.id; render(); };
+      li.append(btn); if (open) li.append(details(r)); ul.append(li);
+    }
+    if (focus) ul.querySelector(`[data-id="${focus}"]`)?.focus({ preventScroll: true });
+    $('#off').textContent = p.off.length ? 'Not running at this time: ' + p.off.map(r => r.name).join('; ') + '.' : '';
+  }
+
+  async function refresh() {
+    const me = ++st.seq; st.loading = true; $('#status').textContent = 'Updating';
+    const d = await Engine.load(st.dir, store.get('key', ''));
+    if (me !== st.seq) return;
+    st.data = d; st.loading = false; render();
+  }
+  function openSettings() { $('#key').value = store.get('key', ''); $('#pace').value = store.get('pace', '1'); $('#dlg').showModal(); }
+
+  document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { st.dir = b.dataset.dir; st.open = null; render(); refresh(); });
+  document.querySelectorAll('[data-in]').forEach(b => b.onclick = () => { st.inMin = +b.dataset.in; st.at = ''; $('#at').value = ''; render(); });
+  $('#at').onchange = e => { st.at = e.target.value; render(); };
+  $('#sort').onchange = e => { st.sort = e.target.value; store.set('sort', st.sort); render(); };
+  $('#refresh').onclick = refresh; $('#open').onclick = openSettings;
+  $('#dlg').onclose = () => { if ($('#dlg').returnValue !== 'save') return; store.set('key', $('#key').value.trim()); store.set('pace', $('#pace').value); refresh(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (!st.data || Date.now() - st.data.at > 20000)) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  render(); refresh();
+})();
+</script>
+</body>
+</html>
