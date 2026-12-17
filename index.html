@@ -28,11 +28,12 @@ button{cursor:pointer}
 /* The answer: the band takes the color of the line to take */
 #hero{background:var(--c,#33454E);color:var(--on,#fff);padding:calc(14px + env(safe-area-inset-top)) 0 22px}
 #hero .wrap{padding-bottom:0}
-.dirs{display:flex;gap:4px;margin:0 -8px 22px;align-items:center}
-.dirs button{min-height:44px;padding:0 10px;border:0;background:none;color:inherit;border-radius:6px;font-weight:600}
-.dirs button[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}
-.dirs button[aria-pressed=false]{font-weight:400}
-.dirs .set{margin-left:auto}
+.dirs{display:flex;gap:8px;margin:0 0 22px;align-items:center}
+.dirs button{min-height:48px;padding:0 10px;border:2px solid currentColor;background:none;color:inherit;border-radius:8px;font-weight:600}
+.dirs [data-dir]{flex:1 1 0;max-width:180px}
+.dirs button[aria-pressed=true]{background:var(--on,#fff);border-color:var(--on,#fff);color:var(--c,#33454E);font-weight:800}
+.dirs .set{margin-left:auto;border-color:transparent;padding:0 0 0 6px}
+.maps{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-underline-offset:3px}
 #hero :focus-visible{outline-color:currentColor}
 h1{font-weight:800;font-size:clamp(30px,8.6vw,44px);line-height:1.06;letter-spacing:-.018em;margin:0 0 12px;text-wrap:balance;max-width:15em}
 .arr{font-size:19px;font-weight:600;margin:0}
@@ -40,7 +41,8 @@ h1{font-weight:800;font-size:clamp(30px,8.6vw,44px);line-height:1.06;letter-spac
 
 .when{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 0 4px}
 .when>span{margin-right:2px}
-.when button,.when label{min-height:44px;border:1px solid var(--rule);background:var(--face);border-radius:6px;padding:0 13px;display:inline-flex;align-items:center;gap:6px}
+.when button{flex:0 1 auto}
+.when button,.when label{min-height:44px;border:1px solid var(--rule);background:var(--face);border-radius:6px;padding:0 11px;display:inline-flex;align-items:center;gap:6px}
 .when [aria-pressed=true],.when label.on{background:var(--ink);color:var(--tile);border-color:var(--ink);font-weight:600}
 .when input{border:0;background:none;padding:0;min-height:42px;color:inherit;width:6.6em}
 .when label.on input{color-scheme:dark}
@@ -100,10 +102,11 @@ dialog .go .pri{background:var(--ink);color:var(--face);font-weight:600;border-c
     <button data-dir="work">To work</button><button data-dir="home">To home</button><button class="set" id="open">Settings</button>
   </div>
   <div aria-live="polite"><h1 id="say">Checking trains</h1><p class="arr" id="arr">&nbsp;</p><p class="whyline" id="why"></p></div>
+  <a class="maps" id="maps" target="_blank" rel="noopener" hidden>Open in Google Maps</a>
 </div></header>
 <main class="wrap">
   <div class="when" role="group" aria-label="When you are leaving"><span>Leaving</span>
-    <button data-in="0">Now</button><button data-in="10">In 10</button><button data-in="20">In 20</button>
+    <button data-in="0">Now</button><button data-in="5">In 5</button><button data-in="10">In 10</button><button data-in="15">In 15</button>
     <label id="atl">At <input type="time" id="at" aria-label="Leave at a set time"></label></div>
   <div class="status"><span id="status"></span><button id="refresh">Refresh</button></div>
   <div id="notes"></div>
@@ -119,6 +122,11 @@ dialog .go .pri{background:var(--ink);color:var(--face);font-weight:600;border-c
   <label for="key">MTA Bus Time key</label>
   <input id="key" autocomplete="off" autocapitalize="off" spellcheck="false">
   <p>Turns on live bus times. Request one free at <a href="https://register.developer.obanyc.com/" target="_blank" rel="noopener" style="color:inherit">register.developer.obanyc.com</a>. It stays on this device.</p>
+  <label for="home">Home address</label>
+  <input id="home" autocomplete="off">
+  <label for="work">Work address</label>
+  <input id="work" autocomplete="off">
+  <p>Used for the Google Maps links. Saved on this device only.</p>
   <label for="pace">Walking pace</label>
   <select id="pace"><option value="1.2">Relaxed (2.5 mph)</option><option value="1">Average (3 mph)</option><option value="0.85">Quick (3.5 mph)</option></select>
   <div class="go"><button class="pri" value="save">Save</button><button value="cancel">Cancel</button></div>
@@ -165,6 +173,12 @@ const Engine = (() => {
     M1N:  { routes: ['M1'], name: 'M1', color: 'blue', kind: 'bus' },
     M55N: { routes: ['M55'], name: 'M55', color: 'blue', kind: 'bus' },
   };
+
+  /* Where each walk to a stop ends, for map links. Platform-to-platform transfers have none. */
+  const SPOTS = { 633: '40.74307,-73.98426', 637: '40.72592,-73.99466', R18: '40.74549,-73.98869', R22: '40.72433,-73.99770', 129: '40.74722,-73.99337', 134: '40.72825,-74.00537',
+    D18: '40.74288,-73.99282', D20: '40.73234,-74.00050', 405361: '40.72526,-73.99592', 400325: '40.74626,-73.98627', 403822: '40.74410,-73.98146', 402071: '40.72425,-73.99285',
+    402022: '40.72823,-74.00266', 400919: '40.72870,-74.00254', 405523: '40.72515,-73.99519', 405561: '40.72441,-73.99237' };
+  const mapLink = (dest, mode) => 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: 1, destination: dest, travelmode: mode });
 
   const walk = (m, to) => ({ t: 'walk', m, to });
   const ride = (line, from, to, m, on, off) => ({ t: 'ride', line, from, to, m, on, off });
@@ -353,10 +367,11 @@ const Engine = (() => {
   function evaluate(route, leaveAt, data, opts = {}) {
     const pace = opts.pace || 1, now = opts.now || Date.now(), steps = [];
     let t = leaveAt, walking = 0, rides = 0, wait = 0, live = true, ok = true, slack = null, alerts = [], crowd = null;
-    for (const leg of route.legs) {
+    for (const [i, leg] of route.legs.entries()) {
       if (leg.t === 'walk') {
         const m = leg.m * pace;
-        steps.push({ t: 'walk', start: t, end: t + m * MIN, m, to: leg.to }); t += m * MIN; walking += m; continue;
+        const ahead = route.legs[i + 1];
+        steps.push({ t: 'walk', start: t, end: t + m * MIN, m, to: leg.to, last: !ahead, spot: ahead ? SPOTS[ahead.from.replace(/[NS]$/, '')] || '' : '' }); t += m * MIN; walking += m; continue;
       }
       const L = LINES[leg.line], stairs = L.kind === 'train' ? MIN : 0;
       const r = takeRide(leg, t + stairs, data, now);
@@ -425,7 +440,7 @@ const Engine = (() => {
     await Promise.all(jobs);
     return data;
   }
-  return { load, plan, compare, evaluate, decodeFeed, parseBus, parseAlerts, alertsFor, severity, why, nyc, busStops, ROUTES, LINES, FREQ, trainCrowd };
+  return { mapLink, load, plan, compare, evaluate, decodeFeed, parseBus, parseAlerts, alertsFor, severity, why, nyc, busStops, ROUTES, LINES, FREQ, trainCrowd };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -448,6 +463,16 @@ if (typeof module !== 'undefined') module.exports = Engine;
     return Math.max(now, Math.floor(now / MIN) * MIN + diff * MIN);
   }
 
+  /* No start point is set, so Google Maps begins from wherever you are. */
+  const address = () => store.get(st.dir, '');
+  function mapAnchor(a, dest, mode, label) {
+    a.textContent = label; a.className = 'maps'; a.target = '_blank'; a.rel = 'noopener';
+    if (dest) { a.href = Engine.mapLink(dest, mode); a.onclick = null; }
+    else { a.href = '#'; a.onclick = e => { e.preventDefault(); openSettings(); $('#' + st.dir).focus(); }; }
+    return a;
+  }
+  const tripLink = (a, r) => mapAnchor(a, address(), r.rides ? 'transit' : 'walking', 'Open in Google Maps');
+
   function strip(r, span) {
     const s = el('div', 'strip'); s.setAttribute('aria-hidden', 'true'); s.style.setProperty('--tick', 1000 / span + '%');
     const put = (a, b, cls, text) => { if (b - a < 1000) return; const i = el('i', cls, text), w = (b - a) / MIN / span * 100; i.style.left = (a - r.leaveAt) / MIN / span * 100 + '%'; i.style.width = w + '%'; s.append(i); return w; };
@@ -462,7 +487,10 @@ if (typeof module !== 'undefined') module.exports = Engine;
     const box = el('div', 'more'), ol = el('ol', 'steps');
     const add = (ms, fill) => { const li = el('li'), d = el('div'); li.append(el('time', '', clock(ms)), d); fill(d); ol.append(li); };
     for (const x of r.steps) {
-      if (x.t === 'walk') { add(x.start, d => d.append(`Walk ${Math.max(1, n(x.m))} min to ${x.to}`)); continue; }
+      if (x.t === 'walk') { add(x.start, d => {
+          d.append(`Walk ${Math.max(1, n(x.m))} min to ${x.to}`);
+          if (x.spot || x.last) { const p = el('p'); p.append(mapAnchor(el('a'), x.spot || address(), 'walking', 'Walking directions')); d.append(p); }
+        }); continue; }
       add(x.dep, d => {
         d.append(el('span', `badge c-${x.color}`, x.route), ` ${x.on} to ${x.off}, ${n((x.arr - x.dep) / MIN)} min`);
         if (x.live) { if (x.next.length > 1) d.append(el('p', '', 'After that: ' + x.next.slice(1).map(q => (q.route !== x.route ? q.route + ' at ' : '') + clock(q.dep)).join(', '))); }
@@ -477,7 +505,9 @@ if (typeof module !== 'undefined') module.exports = Engine;
       });
     }
     add(r.arriveAt, d => d.append(st.dir === 'work' ? 'Arrive at work' : 'Arrive at home'));
-    box.append(ol); return box;
+    const p = el('p', 'sub'); p.style.margin = '0';
+    p.append(tripLink(el('a'), r)); if (r.rides) p.append(el('br'), 'Google picks its own transit route for the whole trip, so it may not match this one. The walking links above go to these exact stops.');
+    box.append(ol, p); return box;
   }
 
   function render() {
@@ -490,6 +520,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     $('#hero').className = 'c-' + b.color; $('#say').textContent = b.say;
     $('#arr').textContent = `Arrive ${clock(b.arriveAt)}. ${n(b.total)} min, ${n(b.walking)} of them walking.`;
+    tripLink($('#maps'), b).hidden = false;
     const slack = Math.floor(b.slack);
     $('#why').textContent = Engine.why(b, p.routes) + (b.worst > 1 ? (/delay/i.test(b.alerts[0].type) ? ' Delays are reported on this route.' : ' There is a service change on this route.') : '') + (slack >= 2 ? ` Leave by ${clock(go + slack * MIN)} and you'll still make the same ${b.steps.find(s => s.t === 'ride').kind}.` : '');
 
@@ -530,14 +561,14 @@ if (typeof module !== 'undefined') module.exports = Engine;
     if (me !== st.seq) return;
     st.data = d; st.loading = false; render();
   }
-  function openSettings() { $('#key').value = store.get('key', ''); $('#pace').value = store.get('pace', '1'); $('#dlg').showModal(); }
+  function openSettings() { $('#key').value = store.get('key', ''); $('#pace').value = store.get('pace', '1'); for (const k of ['home', 'work']) $('#' + k).value = store.get(k, ''); $('#dlg').showModal(); }
 
   document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { st.dir = b.dataset.dir; st.open = null; render(); refresh(); });
   document.querySelectorAll('[data-in]').forEach(b => b.onclick = () => { st.inMin = +b.dataset.in; st.at = ''; $('#at').value = ''; render(); });
   $('#at').onchange = e => { st.at = e.target.value; render(); };
   $('#sort').onchange = e => { st.sort = e.target.value; store.set('sort', st.sort); render(); };
   $('#refresh').onclick = refresh; $('#open').onclick = openSettings;
-  $('#dlg').onclose = () => { if ($('#dlg').returnValue !== 'save') return; store.set('key', $('#key').value.trim()); store.set('pace', $('#pace').value); refresh(); };
+  $('#dlg').onclose = () => { if ($('#dlg').returnValue !== 'save') return; store.set('key', $('#key').value.trim()); store.set('pace', $('#pace').value); for (const k of ['home', 'work']) store.set(k, $('#' + k).value.trim()); render(); refresh(); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (!st.data || Date.now() - st.data.at > 20000)) refresh(); });
   setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   render(); refresh();
